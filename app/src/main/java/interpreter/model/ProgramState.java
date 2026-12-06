@@ -1,5 +1,7 @@
 package interpreter.model;
 
+import interpreter.exceptions.InterpreterException;
+import interpreter.exceptions.StatementException;
 import interpreter.model.adt.ToyHeap;
 import interpreter.model.adt.ToyList;
 import interpreter.model.adt.ToyMap;
@@ -13,9 +15,12 @@ import interpreter.model.value.IValue;
 import interpreter.model.value.ToyStringValue;
 
 import java.io.BufferedReader;
+import java.util.Optional;
 import java.util.TreeMap;
 
 public class ProgramState {
+    private static int counter = 1;
+    private final int id;
     private final IStack<IStatement> executionStack;
     private final IMap<String, IValue> symbolTable;
     private final IList<IValue> systemOut;
@@ -36,10 +41,29 @@ public class ProgramState {
         this.originalProgram = program;
         this.heap = heap;
         this.executionStack.push(program);
+        this.id = ProgramState.getAndIncrementCounter();
+    }
+
+    private static synchronized int getAndIncrementCounter() {
+        return ProgramState.counter++;
     }
 
     public static ProgramState of(IStatement program) {
         return new ProgramState(new ToyStack<>(), new ToyMap<>(), new ToyList<>(), new ToyMap<>(), new ToyHeap(), program);
+    }
+
+    public int getId() {
+        return this.id;
+    }
+
+    public Optional<ProgramState> oneStep() throws InterpreterException {
+        if (!isWorking()) throw new StatementException("ProgramState stack is empty");
+        IStatement toExecute = this.executionStack.pop();
+        return toExecute.execute(this);
+    }
+
+    public boolean isWorking() {
+        return !this.getExecutionStack().isEmpty();
     }
 
     public IStack<IStatement> getExecutionStack() {
@@ -68,7 +92,8 @@ public class ProgramState {
 
     @Override
     public String toString() {
-        return "ExecutionStack: " + this.executionStack.toString() + "\n" +
+        return "Id <" + this.id + ">\n" +
+                "ExecutionStack: " + this.executionStack.toString() + "\n" +
                 "SymbolTable: " + this.symbolTable.toString() + "\n" +
                 "SystemOut: " + this.systemOut.toString() + "\n" +
                 "FileTable: " + this.fileTable.toString() + "\n" +
@@ -77,7 +102,7 @@ public class ProgramState {
 
     public String toLogString() {
         StringBuilder sb = new StringBuilder();
-
+        sb.append("Id <").append(this.id).append(">\n");
         sb.append("ExeStack:\n");
         this.executionStack.toList().forEach(statement -> sb.append(statement).append('\n'));
 

@@ -1,6 +1,7 @@
 package interpreter.model;
 
 import interpreter.exceptions.InterpreterException;
+import interpreter.exceptions.StatementException;
 import interpreter.model.adt.ToyHeap;
 import interpreter.model.adt.ToyList;
 import interpreter.model.adt.ToyMap;
@@ -24,6 +25,10 @@ import org.junit.jupiter.api.Test;
 import java.io.BufferedReader;
 import java.io.StringReader;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -153,13 +158,13 @@ class ProgramStateTest {
 
     @Test
     void logStringOfANewState() {
-        assertEquals("ExeStack:\nprint(1)\nSymTable:\nOut:\nFileTable:\nHeap:\n", state.toLogString());
+        assertEquals(idLine() + "ExeStack:\nprint(1)\nSymTable:\nOut:\nFileTable:\nHeap:\n", state.toLogString());
     }
 
     @Test
     void logStringOfAnEmptyState() throws InterpreterException {
         stack.pop();
-        assertEquals("ExeStack:\nSymTable:\nOut:\nFileTable:\nHeap:\n", state.toLogString());
+        assertEquals(idLine() + "ExeStack:\nSymTable:\nOut:\nFileTable:\nHeap:\n", state.toLogString());
     }
 
     @Test
@@ -204,7 +209,7 @@ class ProgramStateTest {
         IStatement third = new PrintStatement(new ValueExpression(new ToyIntegerValue(3)));
         stack.push(second);
         stack.push(third);
-        assertTrue(state.toLogString().startsWith("ExeStack:\nprint(3)\nprint(2)\nprint(1)\nSymTable:\n"));
+        assertTrue(state.toLogString().startsWith(idLine() + "ExeStack:\nprint(3)\nprint(2)\nprint(1)\nSymTable:\n"));
     }
 
     @Test
@@ -235,7 +240,7 @@ class ProgramStateTest {
         symbolTable.put("b", new ToyIntegerValue(2));
         out.append(new ToyIntegerValue(7));
         heap.allocate(new ToyIntegerValue(20));
-        assertEquals(10, state.toLogString().split("\n").length);
+        assertEquals(11, state.toLogString().split("\n").length);
     }
 
     @Test
@@ -246,5 +251,57 @@ class ProgramStateTest {
         assertEquals(1, stack.size());
         assertEquals(1, symbolTable.size());
         assertEquals(1, heap.size());
+    }
+
+    private String idLine() {
+        return "Id <" + state.getId() + ">\n";
+    }
+
+    @Test
+    void statesGetDistinctIds() {
+        assertNotEquals(ProgramState.of(program).getId(), ProgramState.of(program).getId());
+    }
+
+    @Test
+    void statesCreatedConcurrentlyGetDistinctIds() {
+        Set<Integer> ids = ConcurrentHashMap.newKeySet();
+        try (var executor = Executors.newFixedThreadPool(8)) {
+            IntStream.range(0, 10_000).forEach(i -> executor.submit(() -> ids.add(ProgramState.of(program).getId())));
+        }
+        assertEquals(10_000, ids.size());
+    }
+
+    @Test
+    void newStateIsWorking() {
+        assertTrue(state.isWorking());
+    }
+
+    @Test
+    void stateWithEmptyStackIsNotWorking() throws InterpreterException {
+        stack.pop();
+        assertFalse(state.isWorking());
+    }
+
+    @Test
+    void oneStepExecutesExactlyOneStatement() throws InterpreterException {
+        state.oneStep();
+        assertFalse(state.isWorking());
+        assertEquals(new ToyIntegerValue(1), out.get(0));
+    }
+
+    @Test
+    void oneStepWithoutForkCreatesNoNewThread() throws InterpreterException {
+        assertTrue(state.oneStep().isEmpty());
+    }
+
+    @Test
+    void oneStepOnEmptyStackThrows() throws InterpreterException {
+        stack.pop();
+        assertThrows(StatementException.class, state::oneStep);
+    }
+
+    @Test
+    void toStringStartsWithTheId() {
+        assertTrue(state.toString().startsWith(idLine()));
     }
 }

@@ -9,12 +9,7 @@ import interpreter.model.expression.IExpression;
 import interpreter.model.expression.ReadHeapExpression;
 import interpreter.model.expression.ValueExpression;
 import interpreter.model.expression.VariableExpression;
-import interpreter.model.statement.AssignmentStatement;
-import interpreter.model.statement.CompoundStatement;
-import interpreter.model.statement.IStatement;
-import interpreter.model.statement.NewStatement;
-import interpreter.model.statement.ObjectDeclarationStatement;
-import interpreter.model.statement.PrintStatement;
+import interpreter.model.statement.*;
 import interpreter.model.type.ToyIntegerType;
 import interpreter.model.type.ToyReferenceType;
 import interpreter.model.value.ToyIntegerValue;
@@ -169,28 +164,6 @@ class ControllerTest {
         assertEquals(new ToyIntegerValue(5), state.getSystemOut().get(0));
     }
 
-    private static IStatement sequence(IStatement... statements) {
-        IStatement result = statements[statements.length - 1];
-        for (int i = statements.length - 2; i >= 0; i--) result = new CompoundStatement(statements[i], result);
-        return result;
-    }
-
-    private static IExpression number(int n) {
-        return new ValueExpression(new ToyIntegerValue(n));
-    }
-
-    private static IExpression variable(String name) {
-        return new VariableExpression(name);
-    }
-
-    private static IExpression readHeap(IExpression e) {
-        return new ReadHeapExpression(e);
-    }
-
-    private static ToyReferenceType refInt() {
-        return new ToyReferenceType(new ToyIntegerType());
-    }
-
     @Test
     void heapProgramLogShowsTheHeap() throws Exception {
         run(sequence(
@@ -202,24 +175,40 @@ class ControllerTest {
         assertTrue(lastEntry.contains("Heap:\n1 --> 20\n"));
     }
 
+    private static IStatement sequence(IStatement... statements) {
+        IStatement result = statements[statements.length - 1];
+        for (int i = statements.length - 2; i >= 0; i--) result = new CompoundStatement(statements[i], result);
+        return result;
+    }
+
+    private static ToyReferenceType refInt() {
+        return new ToyReferenceType(new ToyIntegerType());
+    }
+
+    private static IExpression number(int n) {
+        return new ValueExpression(new ToyIntegerValue(n));
+    }
+
     @Test
     void ex9LogShowsTheHeapAfterTheLastNew() throws Exception {
         run(Examples.example9());
         assertTrue(Files.readString(logFile()).contains("Heap:\n1 --> 20\n2 --> (1, int)\n3 --> 30\n"));
     }
 
-    /** Ref int v; new(v, 20); new(v, 30)  ->  location 1 becomes garbage */
+    @Test
+    void garbageCollectorRemovesAnUnreachableLocation() throws InterpreterException {
+        ProgramState state = run(overwrittenReference());
+        assertEquals(Map.of(2, new ToyIntegerValue(30)), state.getHeap().getContent());
+    }
+
+    /**
+     * Ref int v; new(v, 20); new(v, 30)  ->  location 1 becomes garbage
+     */
     private static IStatement overwrittenReference() {
         return sequence(
                 new ObjectDeclarationStatement("v", refInt()),
                 new NewStatement("v", number(20)),
                 new NewStatement("v", number(30)));
-    }
-
-    @Test
-    void garbageCollectorRemovesAnUnreachableLocation() throws InterpreterException {
-        ProgramState state = run(overwrittenReference());
-        assertEquals(Map.of(2, new ToyIntegerValue(30)), state.getHeap().getContent());
     }
 
     @Test
@@ -259,6 +248,10 @@ class ControllerTest {
         assertEquals(2, state.getHeap().size());
     }
 
+    private static IExpression variable(String name) {
+        return new VariableExpression(name);
+    }
+
     @Test
     void readingANullReferenceStopsTheProgram() {
         // Ref int v; print(rH(v))
@@ -266,6 +259,10 @@ class ControllerTest {
                 new ObjectDeclarationStatement("v", refInt()),
                 new PrintStatement(readHeap(variable("v"))));
         assertThrows(ExpressionException.class, () -> run(program));
+    }
+
+    private static IExpression readHeap(IExpression e) {
+        return new ReadHeapExpression(e);
     }
 
     @Test
@@ -316,32 +313,19 @@ class ControllerTest {
         assertEquals(countOccurrences(log, "ExeStack:"), countOccurrences(log, "Heap:"));
     }
 
+    private static int countOccurrences(String text, String part) {
+        int count = 0;
+        for (int i = text.indexOf(part); i >= 0; i = text.indexOf(part, i + 1)) count++;
+        return count;
+    }
+
     @Test
     void completeExecutionEmptiesTheStack() throws InterpreterException {
         assertTrue(run(Examples.example2()).getExecutionStack().isEmpty());
     }
 
-    @Test
-    void oneStepExecutesExactlyOneRule() throws InterpreterException {
-        IStatement first = printNumber(1);
-        IStatement second = printNumber(2);
-        ProgramState state = ProgramState.of(new CompoundStatement(first, second));
-        new Controller(newRepository(state)).oneStep(state);
-        assertEquals(2, state.getExecutionStack().size());
-        assertSame(first, state.getExecutionStack().peek());
-        assertTrue(state.getSystemOut().isEmpty());
-    }
-
     private static IStatement printNumber(int n) {
         return new PrintStatement(new ValueExpression(new ToyIntegerValue(n)));
-    }
-
-    @Test
-    void oneStepOnEmptyStackThrows() throws InterpreterException {
-        ProgramState state = ProgramState.of(printNumber(1));
-        state.getExecutionStack().pop();
-        Controller controller = new Controller(newRepository(state));
-        assertThrows(StatementException.class, () -> controller.oneStep(state));
     }
 
     @Test
@@ -379,7 +363,6 @@ class ControllerTest {
         assertEquals(List.of("first", "second", "first", "second", "first", "second"), calls);
     }
 
-
     @Test
     void failingListenerStopsExecution() {
         ProgramState state = ProgramState.of(new CompoundStatement(printNumber(1), printNumber(2)));
@@ -403,13 +386,6 @@ class ControllerTest {
         run(new CompoundStatement(printNumber(1), printNumber(2)));
         assertEquals(7, countOccurrences(Files.readString(logFile()), "ExeStack:"));
     }
-
-    private static int countOccurrences(String text, String part) {
-        int count = 0;
-        for (int i = text.indexOf(part); i >= 0; i = text.indexOf(part, i + 1)) count++;
-        return count;
-    }
-
 
     @Test
     void logFileEndsWithTheFinalState() throws Exception {
