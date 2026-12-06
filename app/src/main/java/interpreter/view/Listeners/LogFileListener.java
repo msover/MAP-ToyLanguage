@@ -24,7 +24,7 @@ public class LogFileListener implements ProgramStateListener {
     @Override
     public void onStateChanged(ProgramState programState) throws InterpreterException {
         try (PrintWriter logFile = new PrintWriter(new BufferedWriter(new FileWriter(this.logFilePath, true)))) {
-            logFile.println(this.repository.logProgramStateExecution());
+            logFile.println(this.repository.logProgramStateExecution(programState));
         } catch (IOException e) {
             throw new RepositoryException("cannot write to log file " + this.logFilePath + ": " + e.getMessage());
         }

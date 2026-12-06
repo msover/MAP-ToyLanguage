@@ -1,10 +1,7 @@
 package interpreter.controller;
 
-import interpreter.exceptions.AdtException;
 import interpreter.exceptions.InterpreterException;
-import interpreter.exceptions.StatementException;
 import interpreter.model.ProgramState;
-import interpreter.model.statement.IStatement;
 import interpreter.repository.IRepository;
 
 import java.util.ArrayList;
@@ -24,10 +21,10 @@ public class Controller {
     }
 
     public void runUninterrupted() throws InterpreterException {
-        ProgramState programState = this.repository.getCurrentProgram();
+        ProgramState programState = this.repository.getProgramStates().getFirst();
         this.notifyListeners(programState);
         while (!programState.getExecutionStack().isEmpty()) {
-            programState = this.oneStep(programState);
+            programState.oneStep();
             this.notifyListeners(programState);
             this.collectGarbage(programState);
             this.notifyListeners(programState);
@@ -38,16 +35,6 @@ public class Controller {
         for (ProgramStateListener listener : this.listeners) {
             listener.onStateChanged(programState);
         }
-    }
-
-    public ProgramState oneStep(ProgramState programState) throws InterpreterException {
-        IStatement toExecute;
-        try {
-            toExecute = programState.getExecutionStack().pop();
-        } catch (AdtException e) {
-            throw new StatementException("Execution stack is empty");
-        }
-        return toExecute.execute(programState);
     }
 
     private void collectGarbage(ProgramState programState) {

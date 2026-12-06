@@ -3,10 +3,11 @@ package interpreter.repository;
 import interpreter.model.ProgramState;
 
 import java.util.ArrayList;
+import java.util.List;
 
 public class Repository implements IRepository {
 
-    private final ArrayList<ProgramState> programStates;
+    private ArrayList<ProgramState> programStates;
 
     public Repository(ProgramState programState) {
         this.programStates = new ArrayList<>();
@@ -14,12 +15,17 @@ public class Repository implements IRepository {
     }
 
     @Override
-    public ProgramState getCurrentProgram() {
-        return this.programStates.getFirst();
+    public List<ProgramState> getProgramStates() {
+        return new ArrayList<>(this.programStates);
     }
 
     @Override
-    public String logProgramStateExecution() {
-        return this.getCurrentProgram().toLogString();
+    public void setProgramStates(List<ProgramState> other) {
+        this.programStates = new ArrayList<>(other);
+    }
+
+    @Override
+    public String logProgramStateExecution(ProgramState programState) {
+        return programState.toLogString();
     }
 }

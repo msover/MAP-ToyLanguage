@@ -2,8 +2,12 @@ package interpreter.repository;
 
 import interpreter.model.ProgramState;
 
-public interface IRepository {
-    public ProgramState getCurrentProgram();
+import java.util.List;
 
-    public String logProgramStateExecution();
+public interface IRepository {
+    public List<ProgramState> getProgramStates();
+
+    public void setProgramStates(List<ProgramState> other);
+
+    public String logProgramStateExecution(ProgramState programState);
 }
