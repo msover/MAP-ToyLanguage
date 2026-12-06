@@ -17,4 +17,6 @@ public interface IMap<K, V> extends IAdt {
     public void remove(K key) throws AdtException;
 
     public Map<K, V> toMap();
+
+    public IMap<K, V> copy();
 }

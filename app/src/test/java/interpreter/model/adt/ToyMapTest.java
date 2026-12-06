@@ -4,6 +4,11 @@ import interpreter.exceptions.AdtException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import interpreter.model.adt.interfaces.IMap;
+
+import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class ToyMapTest {
@@ -140,5 +145,71 @@ class ToyMapTest {
         map.put("b", 2);
         map.update("a", 5);
         assertEquals(java.util.Map.of("a", 1), copy);
+    }
+
+    @Test
+    void concurrentPutsWithDistinctKeysLoseNoEntry() {
+        try (var executor = Executors.newFixedThreadPool(8)) {
+            IntStream.range(0, 10_000).forEach(i -> executor.submit(() -> {
+                map.put("k" + i, i);
+                return null;
+            }));
+        } // waits for all the tasks
+        assertEquals(10_000, map.size());
+        IntStream.range(0, 10_000).forEach(i -> assertTrue(map.containsKey("k" + i)));
+    }
+
+    @Test
+    void copyHasTheSameEntriesInTheSameOrder() throws AdtException {
+        map.put("b", 2);
+        map.put("a", 1);
+        map.put("c", 3);
+        IMap<String, Integer> copy = map.copy();
+        assertEquals(map.toMap(), copy.toMap());
+        assertEquals(map.toString(), copy.toString());
+    }
+
+    @Test
+    void copyIsANewObject() {
+        assertNotSame(map, map.copy());
+    }
+
+    @Test
+    void changingTheCopyDoesNotChangeTheOriginal() throws AdtException {
+        map.put("a", 1);
+        map.put("b", 2);
+        IMap<String, Integer> copy = map.copy();
+        copy.update("a", 10);
+        copy.put("c", 3);
+        copy.remove("b");
+        assertEquals("{a -> 1, b -> 2}", map.toString());
+    }
+
+    @Test
+    void changingTheOriginalDoesNotChangeTheCopy() throws AdtException {
+        map.put("a", 1);
+        map.put("b", 2);
+        IMap<String, Integer> copy = map.copy();
+        map.update("a", 10);
+        map.put("c", 3);
+        map.remove("b");
+        assertEquals("{a -> 1, b -> 2}", copy.toString());
+    }
+
+    @Test
+    void copyOfAnEmptyMapIsEmptyAndStillAcceptsPuts() throws AdtException {
+        IMap<String, Integer> copy = map.copy();
+        assertTrue(copy.isEmpty());
+        copy.put("a", 1);
+        assertEquals(1, copy.size());
+        assertTrue(map.isEmpty());
+    }
+
+    @Test
+    void copyIsShallowAndSharesTheValueObjects() throws AdtException {
+        ToyMap<String, Object> objects = new ToyMap<>();
+        Object value = new Object();
+        objects.put("v", value);
+        assertSame(value, objects.copy().lookup("v"));
     }
 }

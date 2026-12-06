@@ -11,6 +11,11 @@ import org.junit.jupiter.api.Test;
 import java.util.HashMap;
 import java.util.Map;
 
+import java.util.Set;
+import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class ToyHeapTest {
@@ -213,5 +218,23 @@ class ToyHeapTest {
         // a HashMap of capacity 16 iterates these keys as 17, 3, 100
         heap.setContent(Map.of(100, num(1), 3, num(2), 17, num(3)));
         assertEquals("{3 -> 2, 17 -> 3, 100 -> 1}", heap.toString());
+    }
+
+    @Test
+    void concurrentAllocationsGetDistinctAddresses() {
+        try (var executor = Executors.newFixedThreadPool(8)) {
+            IntStream.range(0, 10_000).forEach(i -> executor.submit(() -> heap.allocate(num(i))));
+        } // waits for all the tasks
+        assertEquals(10_000, heap.size());
+        assertEquals(IntStream.rangeClosed(1, 10_000).boxed().collect(Collectors.toSet()), heap.getContent().keySet());
+    }
+
+    @Test
+    void concurrentAllocationsKeepEveryValue() {
+        try (var executor = Executors.newFixedThreadPool(8)) {
+            IntStream.range(0, 10_000).forEach(i -> executor.submit(() -> heap.allocate(num(i))));
+        }
+        Set<IValue> expected = IntStream.range(0, 10_000).mapToObj(ToyHeapTest::num).collect(Collectors.toSet());
+        assertEquals(expected, Set.copyOf(heap.getContent().values()));
     }
 }

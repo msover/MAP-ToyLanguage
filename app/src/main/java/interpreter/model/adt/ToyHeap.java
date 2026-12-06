@@ -14,50 +14,50 @@ public class ToyHeap implements IHeap {
     private HashMap<Integer, IValue> heap = new HashMap<>();
 
     @Override
-    public int allocate(IValue value) {
+    public synchronized int allocate(IValue value) {
         this.heap.put(nextFree, value);
         return nextFree++;
     }
 
     @Override
-    public IValue get(int address) throws AdtException {
+    public synchronized IValue get(int address) throws AdtException {
         if (!this.heap.containsKey(address)) throw new AdtException("Invalid heap address: " + address);
         return this.heap.get(address);
     }
 
     @Override
-    public void update(int address, IValue newValue) throws AdtException {
+    public synchronized void update(int address, IValue newValue) throws AdtException {
         if (!this.heap.containsKey(address)) throw new AdtException("Invalid heap address: " + address);
         this.heap.replace(address, newValue);
     }
 
     @Override
-    public boolean isDefined(int address) {
+    public synchronized boolean isDefined(int address) {
         return this.heap.containsKey(address);
     }
 
     @Override
-    public Map<Integer, IValue> getContent() {
+    public synchronized Map<Integer, IValue> getContent() {
         return Map.copyOf(this.heap);
     }
 
     @Override
-    public void setContent(Map<Integer, IValue> content) {
+    public synchronized void setContent(Map<Integer, IValue> content) {
         this.heap = new HashMap<>(content);
     }
 
     @Override
-    public int size() {
+    public synchronized int size() {
         return this.heap.size();
     }
 
     @Override
-    public boolean isEmpty() {
+    public synchronized boolean isEmpty() {
         return this.heap.isEmpty();
     }
 
     @Override
-    public String toString() {
+    public synchronized String toString() {
         return new TreeMap<>(this.heap).entrySet().stream()
                 .map(entry -> entry.getKey() + " -> " + entry.getValue())
                 .collect(Collectors.joining(", ", "{", "}"));

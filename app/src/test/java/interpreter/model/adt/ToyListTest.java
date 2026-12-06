@@ -4,6 +4,9 @@ import interpreter.exceptions.AdtException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class ToyListTest {
@@ -94,5 +97,14 @@ class ToyListTest {
         var copy = list.toList();
         list.append(2);
         assertEquals(java.util.List.of(1), copy);
+    }
+
+    @Test
+    void concurrentAppendsLoseNoElement() {
+        try (var executor = Executors.newFixedThreadPool(8)) {
+            IntStream.range(0, 10_000).forEach(i -> executor.submit(() -> list.append(i)));
+        } // waits for all the tasks
+        assertEquals(10_000, list.size());
+        assertEquals(IntStream.range(0, 10_000).sum(), list.toList().stream().mapToInt(Integer::intValue).sum());
     }
 }
