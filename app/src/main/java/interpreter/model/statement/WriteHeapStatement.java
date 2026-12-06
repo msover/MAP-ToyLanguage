@@ -9,6 +9,8 @@ import interpreter.model.expression.IExpression;
 import interpreter.model.value.IValue;
 import interpreter.model.value.ToyReferenceValue;
 
+import java.util.Optional;
+
 public class WriteHeapStatement implements IStatement {
     private final String objectName;
     private final IExpression expression;
@@ -19,7 +21,7 @@ public class WriteHeapStatement implements IStatement {
     }
 
     @Override
-    public ProgramState execute(ProgramState programState) throws InterpreterException {
+    public Optional<ProgramState> execute(ProgramState programState) throws InterpreterException {
         IMap<String, IValue> symbolTable = programState.getSymbolTable();
         IHeap heap = programState.getHeap();
 
@@ -39,7 +41,7 @@ public class WriteHeapStatement implements IStatement {
                     + ", expected " + reference.getLocationType());
 
         heap.update(reference.getAddress(), value);
-        return programState;
+        return Optional.empty();
     }
 
     @Override

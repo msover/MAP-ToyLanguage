@@ -5,6 +5,8 @@ import interpreter.exceptions.StatementException;
 import interpreter.model.ProgramState;
 import interpreter.model.type.IType;
 
+import java.util.Optional;
+
 public class ObjectDeclarationStatement implements IStatement {
 
     private final String objectName;
@@ -16,12 +18,12 @@ public class ObjectDeclarationStatement implements IStatement {
     }
 
     @Override
-    public ProgramState execute(ProgramState programState) throws InterpreterException {
+    public Optional<ProgramState> execute(ProgramState programState) throws InterpreterException {
         if (programState.getSymbolTable().containsKey(this.objectName))
             throw new StatementException("Object " + this.objectName + " already declared");
 
         programState.getSymbolTable().put(this.objectName, this.objectType.defaultValue());
-        return programState;
+        return Optional.empty();
     }
 
     @Override

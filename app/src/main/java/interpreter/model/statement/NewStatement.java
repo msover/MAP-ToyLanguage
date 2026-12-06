@@ -8,6 +8,8 @@ import interpreter.model.expression.IExpression;
 import interpreter.model.value.IValue;
 import interpreter.model.value.ToyReferenceValue;
 
+import java.util.Optional;
+
 public class NewStatement implements IStatement {
     private final String objectName;
     private final IExpression expression;
@@ -18,7 +20,7 @@ public class NewStatement implements IStatement {
     }
 
     @Override
-    public ProgramState execute(ProgramState programState) throws InterpreterException {
+    public Optional<ProgramState> execute(ProgramState programState) throws InterpreterException {
         IMap<String, IValue> symbolTable = programState.getSymbolTable();
         if (!symbolTable.containsKey(objectName))
             throw new StatementException("Object " + this.objectName + " not declared before assignment");
@@ -34,7 +36,7 @@ public class NewStatement implements IStatement {
         }
         int address = programState.getHeap().allocate(value);
         symbolTable.update(this.objectName, new ToyReferenceValue(address, reference.getLocationType()));
-        return programState;
+        return Optional.empty();
     }
 
     @Override

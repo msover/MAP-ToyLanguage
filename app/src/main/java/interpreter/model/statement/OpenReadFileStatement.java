@@ -9,6 +9,7 @@ import interpreter.model.value.ToyStringValue;
 import java.io.BufferedReader;
 import java.io.FileReader;
 import java.io.IOException;
+import java.util.Optional;
 
 public class OpenReadFileStatement implements IStatement {
 
@@ -19,7 +20,7 @@ public class OpenReadFileStatement implements IStatement {
     }
 
     @Override
-    public ProgramState execute(ProgramState programState) throws InterpreterException {
+    public Optional<ProgramState> execute(ProgramState programState) throws InterpreterException {
         if (!(this.expression.evaluate(programState.getSymbolTable(), programState.getHeap()) instanceof ToyStringValue fileName))
             throw new StatementException("OpenReadFile: " + this.expression + " is not a string");
 
@@ -33,7 +34,7 @@ public class OpenReadFileStatement implements IStatement {
         } catch (IOException e) {
             throw new StatementException("Cannot open " + fileName + ": " + e.getMessage());
         }
-        return programState;
+        return Optional.empty();
     }
 
     @Override

@@ -2,6 +2,8 @@ package interpreter.model.statement;
 
 import interpreter.model.ProgramState;
 
+import java.util.Optional;
+
 public class CompoundStatement implements IStatement {
 
     private final IStatement firstStatement, secondStatement;
@@ -12,10 +14,10 @@ public class CompoundStatement implements IStatement {
     }
 
     @Override
-    public ProgramState execute(ProgramState programState) {
+    public Optional<ProgramState> execute(ProgramState programState) {
         programState.getExecutionStack().push(secondStatement);
         programState.getExecutionStack().push(firstStatement);
-        return programState;
+        return Optional.empty();
     }
 
     @Override

@@ -10,6 +10,7 @@ import interpreter.model.value.ToyStringValue;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.util.Optional;
 
 public class ReadFileStatement implements IStatement {
 
@@ -22,7 +23,7 @@ public class ReadFileStatement implements IStatement {
     }
 
     @Override
-    public ProgramState execute(ProgramState programState) throws InterpreterException {
+    public Optional<ProgramState> execute(ProgramState programState) throws InterpreterException {
         var symbolTable = programState.getSymbolTable();
 
         if (!symbolTable.containsKey(this.variableName))
@@ -48,7 +49,7 @@ public class ReadFileStatement implements IStatement {
             throw new StatementException("Line in " + fileName + " not an integer: " + e.getMessage());
         }
         symbolTable.update(this.variableName, new ToyIntegerValue(number));
-        return programState;
+        return Optional.empty();
     }
 
     @Override

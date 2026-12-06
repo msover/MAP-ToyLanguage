@@ -3,6 +3,8 @@ package interpreter.model.statement;
 import interpreter.exceptions.InterpreterException;
 import interpreter.model.ProgramState;
 
+import java.util.Optional;
+
 public interface IStatement {
-    public ProgramState execute(ProgramState programState) throws InterpreterException;
+    public Optional<ProgramState> execute(ProgramState programState) throws InterpreterException;
 }

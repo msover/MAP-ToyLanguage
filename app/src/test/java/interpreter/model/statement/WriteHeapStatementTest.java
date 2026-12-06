@@ -130,6 +130,11 @@ class WriteHeapStatementTest {
 
     @Test
     void toStringShowsVariableAndExpression() {
-        assertEquals("wH(v, 30)", new WriteHeapStatement("v", num(30)).toString());
+        assertEquals("writeHeap(v, 30)", new WriteHeapStatement("v", num(30)).toString());
+    }
+
+    @Test
+    void executeCreatesNoNewThread() throws InterpreterException {
+        assertTrue(new WriteHeapStatement("v", num(30)).execute(state).isEmpty());
     }
 }

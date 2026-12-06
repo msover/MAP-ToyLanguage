@@ -114,4 +114,9 @@ class IfStatementTest {
         IStatement s = new IfStatement(var("a"), new AssignmentStatement("v", num(2)));
         assertEquals("if a then v = 2", s.toString());
     }
+
+    @Test
+    void executeCreatesNoNewThread() throws InterpreterException {
+        assertTrue(new IfStatement(bool(true), thenBranch, elseBranch).execute(state).isEmpty());
+    }
 }

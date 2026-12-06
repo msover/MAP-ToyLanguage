@@ -4,6 +4,8 @@ import interpreter.exceptions.InterpreterException;
 import interpreter.model.ProgramState;
 import interpreter.model.expression.IExpression;
 
+import java.util.Optional;
+
 public class PrintStatement implements IStatement {
 
     private final IExpression expression;
@@ -13,9 +15,9 @@ public class PrintStatement implements IStatement {
     }
 
     @Override
-    public ProgramState execute(ProgramState programState) throws InterpreterException {
+    public Optional<ProgramState> execute(ProgramState programState) throws InterpreterException {
         programState.getSystemOut().append(this.expression.evaluate(programState.getSymbolTable(), programState.getHeap()));
-        return programState;
+        return Optional.empty();
     }
 
     @Override

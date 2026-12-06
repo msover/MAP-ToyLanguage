@@ -56,8 +56,8 @@ class NothingBurgerStatementTest {
     }
 
     @Test
-    void executeReturnsTheSameState() throws InterpreterException {
-        assertSame(state, new NothingBurgerStatement().execute(state));
+    void executeCreatesNoNewThread() throws InterpreterException {
+        assertTrue(new NothingBurgerStatement().execute(state).isEmpty());
     }
 
     @Test

@@ -77,4 +77,9 @@ class PrintStatementTest {
     void toStringIsPrintWithBrackets() {
         assertEquals("print(v)", new PrintStatement(var("v")).toString());
     }
+
+    @Test
+    void executeCreatesNoNewThread() throws InterpreterException {
+        assertTrue(new PrintStatement(num(7)).execute(state).isEmpty());
+    }
 }

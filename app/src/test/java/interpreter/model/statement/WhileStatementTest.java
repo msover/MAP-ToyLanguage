@@ -225,4 +225,9 @@ class WhileStatementTest {
                 new WhileStatement(var("v"), new PrintStatement(var("v"))));
         assertThrows(StatementException.class, () -> run(program));
     }
+
+    @Test
+    void executeCreatesNoNewThread() throws InterpreterException {
+        assertTrue(new WhileStatement(bool(true), new NothingBurgerStatement()).execute(state).isEmpty());
+    }
 }

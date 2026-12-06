@@ -7,6 +7,8 @@ import interpreter.model.expression.IExpression;
 import interpreter.model.value.IValue;
 import interpreter.model.value.ToyBooleanValue;
 
+import java.util.Optional;
+
 public class WhileStatement implements IStatement {
 
     private final IExpression condition;
@@ -19,7 +21,7 @@ public class WhileStatement implements IStatement {
 
 
     @Override
-    public ProgramState execute(ProgramState programState) throws InterpreterException {
+    public Optional<ProgramState> execute(ProgramState programState) throws InterpreterException {
         IValue conditionValue = condition.evaluate(programState.getSymbolTable(), programState.getHeap());
         if (!(conditionValue instanceof ToyBooleanValue)) {
             throw new StatementException(condition + " is not boolean");
@@ -28,7 +30,7 @@ public class WhileStatement implements IStatement {
             programState.getExecutionStack().push(this);
             programState.getExecutionStack().push(this.body);
         }
-        return programState;
+        return Optional.empty();
     }
 
     @Override

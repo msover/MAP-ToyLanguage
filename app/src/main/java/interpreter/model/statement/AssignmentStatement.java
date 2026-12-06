@@ -6,6 +6,8 @@ import interpreter.model.ProgramState;
 import interpreter.model.expression.IExpression;
 import interpreter.model.value.IValue;
 
+import java.util.Optional;
+
 public class AssignmentStatement implements IStatement {
 
     private final String objectName;
@@ -17,7 +19,7 @@ public class AssignmentStatement implements IStatement {
     }
 
     @Override
-    public ProgramState execute(ProgramState programState) throws InterpreterException {
+    public Optional<ProgramState> execute(ProgramState programState) throws InterpreterException {
 
         if (!programState.getSymbolTable().containsKey(this.objectName))
             throw new StatementException("Object " + this.objectName + " is not declared in this scope");
@@ -31,7 +33,7 @@ public class AssignmentStatement implements IStatement {
                             expressionValue.getType() +
                             ") operands");
         programState.getSymbolTable().update(this.objectName, expressionValue);
-        return programState;
+        return Optional.empty();
     }
 
     @Override

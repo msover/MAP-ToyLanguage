@@ -68,8 +68,8 @@ class OpenReadFileStatementTest {
     }
 
     @Test
-    void executeReturnsTheSameState() throws InterpreterException {
-        assertSame(state, new OpenReadFileStatement(file).execute(state));
+    void executeCreatesNoNewThread() throws InterpreterException {
+        assertTrue(new OpenReadFileStatement(file).execute(state).isEmpty());
     }
 
     @Test

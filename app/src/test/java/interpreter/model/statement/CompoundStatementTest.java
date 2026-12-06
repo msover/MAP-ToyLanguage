@@ -63,8 +63,8 @@ class CompoundStatementTest {
     }
 
     @Test
-    void executeReturnsTheSameState() throws InterpreterException {
-        assertSame(state, new CompoundStatement(new NothingBurgerStatement(), new NothingBurgerStatement()).execute(state));
+    void executeCreatesNoNewThread() throws InterpreterException {
+        assertTrue(new CompoundStatement(new NothingBurgerStatement(), new NothingBurgerStatement()).execute(state).isEmpty());
     }
 
     @Test

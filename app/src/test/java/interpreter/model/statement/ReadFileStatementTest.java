@@ -122,9 +122,9 @@ class ReadFileStatementTest {
     }
 
     @Test
-    void executeReturnsTheSameState() throws Exception {
+    void executeCreatesNoNewThread() throws Exception {
         IExpression file = openFileWith("1\n");
-        assertSame(state, new ReadFileStatement(file, "x").execute(state));
+        assertTrue(new ReadFileStatement(file, "x").execute(state).isEmpty());
     }
 
     @Test

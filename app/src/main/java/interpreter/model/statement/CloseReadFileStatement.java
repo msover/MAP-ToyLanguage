@@ -8,6 +8,7 @@ import interpreter.model.value.ToyStringValue;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.util.Optional;
 
 public class CloseReadFileStatement implements IStatement {
 
@@ -18,7 +19,7 @@ public class CloseReadFileStatement implements IStatement {
     }
 
     @Override
-    public ProgramState execute(ProgramState programState) throws InterpreterException {
+    public Optional<ProgramState> execute(ProgramState programState) throws InterpreterException {
         if (!(this.expression.evaluate(programState.getSymbolTable(), programState.getHeap()) instanceof ToyStringValue fileName))
             throw new StatementException("Cannot close file with non-string filename: " + this.expression);
 
@@ -33,7 +34,7 @@ public class CloseReadFileStatement implements IStatement {
         } finally {
             programState.getFileTable().remove(fileName);
         }
-        return programState;
+        return Optional.empty();
     }
 
     @Override

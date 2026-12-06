@@ -115,4 +115,9 @@ class ObjectDeclarationStatementTest {
     void toStringIsTypeThenName() {
         assertEquals("int v", new ObjectDeclarationStatement("v", new ToyIntegerType()).toString());
     }
+
+    @Test
+    void executeCreatesNoNewThread() throws InterpreterException {
+        assertTrue(new ObjectDeclarationStatement("v", new ToyIntegerType()).execute(state).isEmpty());
+    }
 }

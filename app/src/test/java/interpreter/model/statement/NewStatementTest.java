@@ -138,4 +138,9 @@ class NewStatementTest {
     void toStringShowsVariableAndExpression() {
         assertEquals("new(v, 20)", new NewStatement("v", num(20)).toString());
     }
+
+    @Test
+    void executeCreatesNoNewThread() throws InterpreterException {
+        assertTrue(new NewStatement("v", num(20)).execute(state).isEmpty());
+    }
 }

@@ -6,6 +6,8 @@ import interpreter.model.ProgramState;
 import interpreter.model.expression.IExpression;
 import interpreter.model.value.ToyBooleanValue;
 
+import java.util.Optional;
+
 public class IfStatement implements IStatement {
 
     private final IExpression expression;
@@ -24,7 +26,7 @@ public class IfStatement implements IStatement {
     }
 
     @Override
-    public ProgramState execute(ProgramState programState) throws InterpreterException {
+    public Optional<ProgramState> execute(ProgramState programState) throws InterpreterException {
         if (!(this.expression.evaluate(programState.getSymbolTable(), programState.getHeap()) instanceof ToyBooleanValue condition))
             throw new StatementException("Cannot evaluate non-boolean condition");
         if (condition.getValue()) {
@@ -32,7 +34,7 @@ public class IfStatement implements IStatement {
         } else {
             programState.getExecutionStack().push(this.elseBranch);
         }
-        return programState;
+        return Optional.empty();
     }
 
     @Override

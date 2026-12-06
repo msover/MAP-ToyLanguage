@@ -117,4 +117,10 @@ class AssignmentStatementTest {
                 () -> new AssignmentStatement("v", bool(true)).execute(state));
         assertEquals("Type-mismatch error between left(int) and right(boolean) operands", e.getMessage());
     }
+
+    @Test
+    void executeCreatesNoNewThread() throws InterpreterException {
+        symbolTable.put("v", new ToyIntegerValue(0));
+        assertTrue(new AssignmentStatement("v", num(2)).execute(state).isEmpty());
+    }
 }
