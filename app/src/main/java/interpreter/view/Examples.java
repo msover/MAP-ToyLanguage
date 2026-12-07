@@ -212,4 +212,29 @@ public final class Examples {
                                                                 new ValueExpression(new ToyIntegerValue(1)))))),
                                 new PrintStatement(new VariableExpression("v")))));
     }
+
+    // Ex11: int v; Ref int a; v = 10; new(a, 22);
+    //       fork(wH(a, 30); v = 32; print(v); print(rH(a))); print(v); print(rH(a))
+    public static IStatement example11() {
+        return new CompoundStatement(
+                new ObjectDeclarationStatement("v", new ToyIntegerType()),
+                new CompoundStatement(
+                        new ObjectDeclarationStatement("a", new ToyReferenceType(new ToyIntegerType())),
+                        new CompoundStatement(
+                                new AssignmentStatement("v", new ValueExpression(new ToyIntegerValue(10))),
+                                new CompoundStatement(
+                                        new NewStatement("a", new ValueExpression(new ToyIntegerValue(22))),
+                                        new CompoundStatement(
+                                                new ForkStatement(
+                                                        new CompoundStatement(
+                                                                new WriteHeapStatement("a", new ValueExpression(new ToyIntegerValue(30))),
+                                                                new CompoundStatement(
+                                                                        new AssignmentStatement("v", new ValueExpression(new ToyIntegerValue(32))),
+                                                                        new CompoundStatement(
+                                                                                new PrintStatement(new VariableExpression("v")),
+                                                                                new PrintStatement(new ReadHeapExpression(new VariableExpression("a"))))))),
+                                                new CompoundStatement(
+                                                        new PrintStatement(new VariableExpression("v")),
+                                                        new PrintStatement(new ReadHeapExpression(new VariableExpression("a")))))))));
+    }
 }

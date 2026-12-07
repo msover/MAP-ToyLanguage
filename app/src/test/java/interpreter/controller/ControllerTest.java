@@ -471,24 +471,6 @@ class ControllerTest {
         return new ForkStatement(sequence(body));
     }
 
-    /**
-     * Ex11: int v; Ref int a; v = 10; new(a, 22);
-     * fork(wH(a, 30); v = 32; print(v); print(rH(a))); print(v); print(rH(a))
-     */
-    private static IStatement example11() {
-        return sequence(
-                new ObjectDeclarationStatement("v", new ToyIntegerType()),
-                new ObjectDeclarationStatement("a", refInt()),
-                new AssignmentStatement("v", number(10)),
-                new NewStatement("a", number(22)),
-                fork(new WriteHeapStatement("a", number(30)),
-                        new AssignmentStatement("v", number(32)),
-                        new PrintStatement(variable("v")),
-                        new PrintStatement(readHeap(variable("a")))),
-                new PrintStatement(variable("v")),
-                new PrintStatement(readHeap(variable("a"))));
-    }
-
     /** Runs the program and returns every program state the listeners saw, the main one first. */
     private List<ProgramState> runAndCollectStates(IStatement program) throws InterpreterException {
         Set<ProgramState> seen = new LinkedHashSet<>();
@@ -564,7 +546,7 @@ class ControllerTest {
 
     @Test
     void example11GivesTheResultOfTheLab() throws InterpreterException {
-        List<ProgramState> states = runAndCollectStates(example11());
+        List<ProgramState> states = runAndCollectStates(Examples.example11());
         assertEquals(2, states.size());
         ProgramState main = states.get(0), child = states.get(1);
         assertEquals(new ToyIntegerValue(10), main.getSymbolTable().lookup("v"));
@@ -579,7 +561,7 @@ class ControllerTest {
 
     @Test
     void example11LogShowsBothThreads() throws Exception {
-        List<ProgramState> states = runAndCollectStates(example11());
+        List<ProgramState> states = runAndCollectStates(Examples.example11());
         String log = Files.readString(logFile());
         assertTrue(log.contains("Id <" + states.get(0).getId() + ">\n"));
         assertTrue(log.contains("Id <" + states.get(1).getId() + ">\n"));

@@ -91,4 +91,11 @@ class ExamplesTest {
         assertNotSame(Examples.example9(), Examples.example9());
         assertNotSame(Examples.example10(), Examples.example10());
     }
+
+    @Test
+    void example11HasTheExpectedShape() {
+        assertEquals("int v; (Ref(int) a; (v = 10; (new(a, 22); (fork(writeHeap(a, 30); (v = 32; "
+                        + "(print(v); print(readHeap(a))))); (print(v); print(readHeap(a)))))))",
+                Examples.example11().toString());
+    }
 }
