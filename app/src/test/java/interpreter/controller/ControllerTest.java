@@ -25,8 +25,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -45,7 +47,7 @@ class ControllerTest {
     @Test
     void example1ProducesExpectedTrace() throws InterpreterException {
         runWithTrace(Examples.example1());
-        // the initial state, then every step twice: before and after the garbage collection
+        // every step twice: before it and after it
         String[][] expected = {
                 {"{int v; (v = 2; print(v))}", "{}", "{}"},
                 {"{int v | v = 2; print(v)}", "{}", "{}"},
@@ -56,7 +58,6 @@ class ControllerTest {
                 {"{v = 2 | print(v)}", "{v -> 0}", "{}"},
                 {"{print(v)}", "{v -> 2}", "{}"},
                 {"{print(v)}", "{v -> 2}", "{}"},
-                {"{}", "{v -> 2}", "{2}"},
                 {"{}", "{v -> 2}", "{2}"},
         };
         assertEquals(expected.length, trace.size());
@@ -202,13 +203,24 @@ class ControllerTest {
     }
 
     /**
-     * Ref int v; new(v, 20); new(v, 30)  ->  location 1 becomes garbage
+     * Ref int v; new(v, 20); new(v, 30); nop  ->  location 1 becomes garbage
+     * (the collector runs at the start of a round, so the nop gives it one more round)
      */
     private static IStatement overwrittenReference() {
         return sequence(
                 new ObjectDeclarationStatement("v", refInt()),
                 new NewStatement("v", number(20)),
-                new NewStatement("v", number(30)));
+                new NewStatement("v", number(30)),
+                new NothingBurgerStatement());
+    }
+
+    @Test
+    void garbageMadeByTheLastStepIsNotCollected() throws InterpreterException {
+        ProgramState state = run(sequence(
+                new ObjectDeclarationStatement("v", refInt()),
+                new NewStatement("v", number(20)),
+                new NewStatement("v", number(30))));
+        assertEquals(Map.of(1, new ToyIntegerValue(20), 2, new ToyIntegerValue(30)), state.getHeap().getContent());
     }
 
     @Test
@@ -217,7 +229,8 @@ class ControllerTest {
                 new ObjectDeclarationStatement("v", refInt()),
                 new NewStatement("v", number(20)),
                 new NewStatement("v", number(30)),
-                new NewStatement("v", number(40))));
+                new NewStatement("v", number(40)),
+                new NothingBurgerStatement()));
         assertEquals(Map.of(3, new ToyIntegerValue(40)), state.getHeap().getContent());
     }
 
@@ -338,10 +351,10 @@ class ControllerTest {
     }
 
     @Test
-    void listenerIsCalledTwicePerStepPlusInitialState() throws InterpreterException {
-        // 3 steps: the compound statement, print(1), print(2)  ->  1 + 2 * 3
+    void listenerIsCalledTwicePerStep() throws InterpreterException {
+        // 3 steps: the compound statement, print(1), print(2)  ->  2 * 3
         runWithTrace(new CompoundStatement(printNumber(1), printNumber(2)));
-        assertEquals(7, trace.size());
+        assertEquals(6, trace.size());
     }
 
     @Test
@@ -360,7 +373,7 @@ class ControllerTest {
         controller.addListener(new NamedListener("first", calls));
         controller.addListener(new NamedListener("second", calls));
         controller.runUninterrupted();
-        assertEquals(List.of("first", "second", "first", "second", "first", "second"), calls);
+        assertEquals(List.of("first", "second", "first", "second"), calls);
     }
 
     @Test
@@ -382,9 +395,9 @@ class ControllerTest {
     }
 
     @Test
-    void logFileHasTheInitialStateAndTwoEntriesPerStep() throws Exception {
+    void logFileHasTwoEntriesPerStep() throws Exception {
         run(new CompoundStatement(printNumber(1), printNumber(2)));
-        assertEquals(7, countOccurrences(Files.readString(logFile()), "ExeStack:"));
+        assertEquals(6, countOccurrences(Files.readString(logFile()), "ExeStack:"));
     }
 
     @Test
@@ -407,7 +420,7 @@ class ControllerTest {
     void runningTwiceAppendsToTheLog() throws Exception {
         run(printNumber(1));
         run(printNumber(1));
-        assertEquals(6, countOccurrences(Files.readString(logFile()), "ExeStack:"));
+        assertEquals(4, countOccurrences(Files.readString(logFile()), "ExeStack:"));
     }
 
     @Test
@@ -450,5 +463,174 @@ class ControllerTest {
                     s.getSymbolTable().toString(),
                     s.getSystemOut().toString()});
         }
+    }
+
+    // ---- A5: several threads ----
+
+    private static IStatement fork(IStatement... body) {
+        return new ForkStatement(sequence(body));
+    }
+
+    /**
+     * Ex11: int v; Ref int a; v = 10; new(a, 22);
+     * fork(wH(a, 30); v = 32; print(v); print(rH(a))); print(v); print(rH(a))
+     */
+    private static IStatement example11() {
+        return sequence(
+                new ObjectDeclarationStatement("v", new ToyIntegerType()),
+                new ObjectDeclarationStatement("a", refInt()),
+                new AssignmentStatement("v", number(10)),
+                new NewStatement("a", number(22)),
+                fork(new WriteHeapStatement("a", number(30)),
+                        new AssignmentStatement("v", number(32)),
+                        new PrintStatement(variable("v")),
+                        new PrintStatement(readHeap(variable("a")))),
+                new PrintStatement(variable("v")),
+                new PrintStatement(readHeap(variable("a"))));
+    }
+
+    /** Runs the program and returns every program state the listeners saw, the main one first. */
+    private List<ProgramState> runAndCollectStates(IStatement program) throws InterpreterException {
+        Set<ProgramState> seen = new LinkedHashSet<>();
+        ProgramState state = ProgramState.of(program);
+        Repository repository = newRepository(state);
+        Controller controller = new Controller(repository);
+        controller.addListener(new LogFileListener(repository, logFile().toString()));
+        controller.addListener(seen::add);
+        controller.runUninterrupted();
+        return List.copyOf(seen);
+    }
+
+    private static List<String> sortedOut(ProgramState state) {
+        return state.getSystemOut().toList().stream().map(Object::toString).sorted().toList();
+    }
+
+    @Test
+    void removeCompletedProgramsKeepsOnlyTheWorkingStatesInOrder() throws InterpreterException {
+        ProgramState first = ProgramState.of(printNumber(1));
+        ProgramState done = ProgramState.of(printNumber(2));
+        done.getExecutionStack().pop();
+        ProgramState last = ProgramState.of(printNumber(3));
+        Controller controller = new Controller(newRepository(first));
+        assertEquals(List.of(first, last), controller.removeCompletedPrograms(List.of(first, done, last)));
+    }
+
+    @Test
+    void removeCompletedProgramsReturnsAMutableList() {
+        ProgramState state = ProgramState.of(printNumber(1));
+        List<ProgramState> result = new Controller(newRepository(state)).removeCompletedPrograms(List.of(state));
+        assertDoesNotThrow(() -> result.add(ProgramState.of(printNumber(2))));
+    }
+
+    @Test
+    void removeCompletedProgramsOfOnlyFinishedStatesIsEmpty() throws InterpreterException {
+        ProgramState done = ProgramState.of(printNumber(1));
+        done.getExecutionStack().pop();
+        assertTrue(new Controller(newRepository(done)).removeCompletedPrograms(List.of(done)).isEmpty());
+    }
+
+    @Test
+    void forkedThreadStartsRunningInTheNextRound() throws InterpreterException {
+        List<Integer> ids = new ArrayList<>();
+        List<String> stacks = new ArrayList<>();
+        ProgramState main = ProgramState.of(fork(printNumber(1)));
+        Controller controller = new Controller(newRepository(main));
+        controller.addListener(s -> {
+            ids.add(s.getId());
+            stacks.add(s.getExecutionStack().toString());
+        });
+        controller.runUninterrupted();
+        // round 1: main before, main after, child after (not run yet); round 2: only the child
+        assertEquals(5, ids.size());
+        int child = ids.get(2);
+        assertNotEquals(main.getId(), child);
+        assertEquals(List.of(main.getId(), main.getId(), child, child, child), ids);
+        assertEquals("{print(1)}", stacks.get(2));
+        assertEquals("{}", stacks.get(4));
+        assertEquals("{1}", main.getSystemOut().toString());
+    }
+
+    @Test
+    void repositoryHoldsBothThreadsAfterTheRoundWithTheFork() throws InterpreterException {
+        ProgramState main = ProgramState.of(fork(printNumber(1)));
+        Repository repository = newRepository(main);
+        Controller controller = new Controller(repository);
+        List<Integer> sizes = new ArrayList<>();
+        controller.addListener(s -> sizes.add(repository.getProgramStates().size()));
+        controller.runUninterrupted();
+        // the listeners of round 2 run after round 1 saved [main, child]
+        assertEquals(2, sizes.get(3));
+    }
+
+    @Test
+    void example11GivesTheResultOfTheLab() throws InterpreterException {
+        List<ProgramState> states = runAndCollectStates(example11());
+        assertEquals(2, states.size());
+        ProgramState main = states.get(0), child = states.get(1);
+        assertEquals(new ToyIntegerValue(10), main.getSymbolTable().lookup("v"));
+        assertEquals(new ToyReferenceValue(1, new ToyIntegerType()), main.getSymbolTable().lookup("a"));
+        assertEquals(new ToyIntegerValue(32), child.getSymbolTable().lookup("v"));
+        assertEquals(new ToyReferenceValue(1, new ToyIntegerType()), child.getSymbolTable().lookup("a"));
+        assertEquals(Map.of(1, new ToyIntegerValue(30)), main.getHeap().getContent());
+        // two threads may print in the same round, so the order of Out is not fixed
+        assertEquals(List.of("10", "30", "30", "32"), sortedOut(main));
+        assertSame(main.getSystemOut(), child.getSystemOut());
+    }
+
+    @Test
+    void example11LogShowsBothThreads() throws Exception {
+        List<ProgramState> states = runAndCollectStates(example11());
+        String log = Files.readString(logFile());
+        assertTrue(log.contains("Id <" + states.get(0).getId() + ">\n"));
+        assertTrue(log.contains("Id <" + states.get(1).getId() + ">\n"));
+    }
+
+    @Test
+    void everyForkCreatesANewThread() throws InterpreterException {
+        List<ProgramState> states = runAndCollectStates(sequence(
+                fork(printNumber(1)),
+                fork(printNumber(2), fork(printNumber(3))),
+                printNumber(4)));
+        assertEquals(4, states.size());
+        assertEquals(4, states.stream().map(ProgramState::getId).distinct().count());
+        assertEquals(List.of("1", "2", "3", "4"), sortedOut(states.getFirst()));
+    }
+
+    @Test
+    void errorInAForkedThreadReachesTheCallerAsItself() {
+        // x is not declared
+        IStatement program = sequence(fork(new AssignmentStatement("x", number(1))), printNumber(1), printNumber(2));
+        assertThrows(StatementException.class, () -> run(program));
+    }
+
+    @Test
+    void expressionErrorInAForkedThreadKeepsItsType() {
+        IStatement program = sequence(
+                new ObjectDeclarationStatement("v", refInt()),
+                fork(new PrintStatement(readHeap(variable("v")))),
+                printNumber(1));
+        assertThrows(ExpressionException.class, () -> run(program));
+    }
+
+    @Test
+    void garbageCollectorKeepsALocationReachableOnlyFromAChildThread() throws InterpreterException {
+        // Ref int a; fork(new(a, 5); nop; print(rH(a))); nop; nop; nop
+        // the main thread's a stays null, only the child's a points to location 1
+        List<ProgramState> states = runAndCollectStates(sequence(
+                new ObjectDeclarationStatement("a", refInt()),
+                fork(new NewStatement("a", number(5)), new NothingBurgerStatement(),
+                        new PrintStatement(readHeap(variable("a")))),
+                new NothingBurgerStatement(), new NothingBurgerStatement(), new NothingBurgerStatement()));
+        assertEquals("{5}", states.getFirst().getSystemOut().toString());
+        assertEquals(Map.of(1, new ToyIntegerValue(5)), states.getFirst().getHeap().getContent());
+    }
+
+    @Test
+    void garbageCollectorStillRemovesGarbageMadeByAChildThread() throws InterpreterException {
+        // Ref int a; fork(new(a, 5); new(a, 6); nop)  ->  location 1 becomes garbage in the child
+        List<ProgramState> states = runAndCollectStates(sequence(
+                new ObjectDeclarationStatement("a", refInt()),
+                fork(new NewStatement("a", number(5)), new NewStatement("a", number(6)), new NothingBurgerStatement())));
+        assertEquals(Map.of(2, new ToyIntegerValue(6)), states.getFirst().getHeap().getContent());
     }
 }
